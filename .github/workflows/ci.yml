@@ -39,7 +39,7 @@ jobs:
       - run: cargo audit --deny warnings
 
   docker:
-    name: Docker sandbox
+    name: Docker sandbox + end-to-end
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,3 +49,37 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Sandbox hardening test (real containers)
         run: VAULT_BROKER_DOCKER_TESTS=1 cargo test --locked -p sandbox -- --nocapture
+      - name: End-to-end (broker + vault-exec + Docker)
+        run: cargo build --locked && tests/e2e.sh
+
+  release-artifacts:
+    name: static vault-exec, broker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 2026-12-10
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build static vault-exec
+        run: |
+          cargo build --release --locked -p vault-exec --target x86_64-unknown-linux-musl
+          f=target/x86_64-unknown-linux-musl/release/vault-exec
+          file "$f" | tee /dev/stderr | grep -q "static"
+          ls -l "$f"
+          "$f" --help 2>&1 | grep -q usage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vault-exec-x86_64-linux-musl
+          path: target/x86_64-unknown-linux-musl/release/vault-exec
+      - name: Build broker image
+        run: |
+          docker build -t vault-broker:ci .
+          docker run --rm vault-broker:ci --version
+          docker run --rm --entrypoint bw vault-broker:ci --version
+      - name: Validate docker-compose.yml
+        run: |
+          mkdir -p secrets && touch secrets/bw_clientid secrets/bw_clientsecret secrets/bw_password
+          cp examples/policy.yaml policy.yaml
+          docker compose config -q

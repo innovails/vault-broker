@@ -1,0 +1,57 @@
+# Quickstart. See README.md ("Quickstart") before using this for real.
+#
+#   1. Put your policy in ./policy.yaml (start from examples/policy.yaml).
+#   2. Put the Bitwarden/Vaultwarden machine-account credentials in ./secrets/.
+#   3. docker compose up -d --build
+#   4. docker compose run --rm vault-broker agent add pi    # prints the agent token once
+services:
+  # Narrows the Docker API the broker can reach. Defence in depth, not a boundary:
+  # with CONTAINERS+POST the broker can still create arbitrary containers.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      CONTAINERS: 1 # /containers/*: create, start, wait, logs, inspect, delete, list
+      POST: 1 # allow non-GET methods on the enabled sections
+      IMAGES: 1 # only needed to auto-pull missing sandbox images; set 0 and pre-pull
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker-api]
+    restart: unless-stopped
+
+  vault-broker:
+    build: .
+    image: vault-broker:local
+    command: ["serve", "--bw"]
+    environment:
+      DOCKER_HOST: tcp://docker-proxy:2375
+      BW_SERVER: https://vault.example.com # your Vaultwarden / Bitwarden server
+      BW_CLIENTID_FILE: /run/secrets/bw_clientid
+      BW_CLIENTSECRET_FILE: /run/secrets/bw_clientsecret
+      BW_PASSWORD_FILE: /run/secrets/bw_password
+    secrets: [bw_clientid, bw_clientsecret, bw_password]
+    volumes:
+      - ./policy.yaml:/etc/vault-broker/policy.yaml:ro
+      - state:/var/lib/vault-broker
+      # Agents connect through this socket (mount /run/vault-broker into their containers).
+      - /run/vault-broker:/run/vault-broker
+      # Worktrees must be visible at the SAME paths as on the Docker host, because the
+      # sandbox bind-mounts them by host path.
+      - /projects:/projects:ro
+    networks: [docker-api, default]
+    depends_on: [docker-proxy]
+    restart: unless-stopped
+
+networks:
+  docker-api:
+    internal: true
+
+volumes:
+  state:
+
+secrets:
+  bw_clientid:
+    file: ./secrets/bw_clientid
+  bw_clientsecret:
+    file: ./secrets/bw_clientsecret
+  bw_password:
+    file: ./secrets/bw_password

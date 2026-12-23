@@ -11,6 +11,13 @@ cargo test --workspace --locked
 cargo deny --locked check && cargo audit --deny warnings   # supply chain
 ```
 
+Docker-backed tests (need a local Docker daemon):
+
+```sh
+VAULT_BROKER_DOCKER_TESTS=1 cargo test -p sandbox -- --nocapture
+cargo build && tests/e2e.sh
+```
+
 ## Layout
 
 | crate | what |
