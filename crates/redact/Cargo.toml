@@ -1,0 +1,9 @@
+[package]
+name = "redact"
+description = "Streaming-safe redaction of secret values (and their common encodings) from process output"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true

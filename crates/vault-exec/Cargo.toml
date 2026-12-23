@@ -1,0 +1,9 @@
+[package]
+name = "vault-exec"
+description = "Tiny client for vault-broker: run a command with secrets the agent never sees"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true

@@ -1,0 +1,9 @@
+[package]
+name = "sandbox"
+description = "vault-broker: run one command in a disposable, locked-down Docker container"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
