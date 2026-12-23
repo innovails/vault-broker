@@ -1292,6 +1292,10 @@ dependencies = [
 [[package]]
 name = "vault-exec"
 version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde_json",
+]
 
 [[package]]
 name = "want"

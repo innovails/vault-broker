@@ -1,0 +1,42 @@
+# Example vault-broker policy. Validate with: vault-broker check --policy policy.yaml
+
+agents:
+  pi:
+    projects: [pont, voice-web]
+  devin:
+    projects: [pont]
+    cidrs: ["172.18.0.0/16"] # optional: only accept this agent over TCP from here
+
+projects:
+  pont:
+    # Git common dir: a bare mirror, or <clone>/.git. Worktrees map to it.
+    root: /projects/repos/innovails/pont.git
+    image: node:22-bookworm-slim
+  voice-web:
+    root: /projects/repos/innovails/voice-web.git
+    writable: true # the sandbox may write into the worktree (default: read-only)
+
+# Stage 1 sandboxes have no network at all (network: none), so secrets are useful for
+# offline work: tests, signing, decrypting fixtures. Publishing/deploying needs the
+# egress allowlist planned for stage 2.
+secrets:
+  JWT_TEST_SECRET:
+    source: bw://pont-test-env#jwt_secret # custom field "jwt_secret" of item "pont-test-env"
+    projects: [pont]
+    commands: ["npm test*", "npm run test:*"]
+    network: none
+    description: JWT signing secret for the integration test suite
+  RELEASE_SIGNING_KEY:
+    source: bw://release-signing # default field: the login password
+    projects: [pont, voice-web]
+    agents: [pi]
+    commands: ["./scripts/sign-release.sh *"]
+    description: minisign secret key for release artifacts
+
+limits:
+  default_timeout_secs: 300
+  max_timeout_secs: 1800
+  memory_mb: 2048
+  cpus: 2
+  pids: 512
+  max_output_bytes: 4194304
