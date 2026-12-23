@@ -7,3 +7,10 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_norway.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

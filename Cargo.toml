@@ -11,6 +11,15 @@ rust-version = "1.85"
 # Not published to crates.io (yet); binaries and images are built by CI.
 publish = false
 
+# Exact pins on purpose: this is a security tool. Bump deliberately (and prefer
+# releases that have been public for at least 7 days).
+[workspace.dependencies]
+base64 = "=0.23.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_norway = "=0.9.42"
+tempfile = "=3.27.0"
+zeroize = { version = "=1.9.2", features = ["serde"] }
+
 [profile.release]
 lto = true
 codegen-units = 1
