@@ -1,13 +1,51 @@
-# vault-broker
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-dark.svg">
+    <img src="assets/brand/lockup-light.svg" alt="vault-broker" width="460">
+  </picture>
+</p>
 
-Let AI agents **use** secrets without ever **seeing** them.
+<h3 align="center">Let AI agents <em>use</em> secrets without ever <em>seeing</em> them.</h3>
+<p align="center">Policy-checked, sandboxed command execution with output redaction and an audit trail — for Pi, Devin, Claude Code and any agent that can run a command.</p>
 
-An agent only knows secret *names*. It asks the broker: "run this command, in my
-working directory, with `NPM_TOKEN` in the environment". The broker checks the policy,
-runs the command in a disposable, network-less Docker container, injects the values into
-that process only, returns the output with every secret value (and its common encodings)
-replaced by `***`, passes the exit code through, and writes an audit record — never a
-value.
+<p align="center">
+  <a href="#quickstart-docker-compose"><b>Quickstart</b></a> ·
+  <a href="#threat-model">Threat model</a> ·
+  <a href="#using-it-from-an-agent">Agents</a> ·
+  <a href="#policy-reference">Policy</a> ·
+  <a href="#backends">Backends</a> ·
+  <a href="#http-api">API</a> ·
+  <a href="#known-gaps-and-roadmap">Roadmap</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/innovails/vault-broker/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/innovails/vault-broker/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/innovails/vault-broker?color=818cf8" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/rust-stable-dea584?logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/status-stage%201%20(MVP)-5eead4" alt="Status: stage 1">
+  <img src="https://img.shields.io/badge/backend-Bitwarden%20%7C%20Vaultwarden-175ddc?logo=bitwarden&logoColor=white" alt="Bitwarden / Vaultwarden">
+</p>
+
+---
+
+## How it works
+
+An agent only knows secret **names**. It asks the broker: *"run this command, in my working directory, with `NPM_TOKEN`
+in the environment"*. The broker checks the policy, runs the command in a disposable, network-less Docker container,
+injects the values into that process only, returns the output with every secret value (and its common encodings)
+replaced by `***`, passes the exit code through, and writes an audit record — never a value.
+
+| | |
+| --- | --- |
+| 🔑 **Per-agent identity** | 256-bit tokens, stored hashed, revocable, optionally bound to CIDRs |
+| 📜 **Explicit policy** | agent ∧ project ∧ secret ∧ command glob — the project is derived from the git worktree, not chosen by the agent |
+| 📦 **Disposable sandbox** | one container per command: no network, `cap-drop ALL`, no-new-privileges, read-only worktree, limits |
+| 🫥 **Redaction** | raw value, base64 (std/url, every alignment), hex, URL-encoding and ≥ 8-char fragments — also across chunk boundaries |
+| 🧾 **Audit trail** | every allowed or denied request as one JSONL line, never a value |
+| 🔌 **Backends** | Bitwarden / Vaultwarden via the `bw` CLI today; more to come |
+
+<details open>
+<summary><b>Request flow</b></summary>
 
 ```
  agent (Pi, Devin, Claude Code, …)            vault-broker                         Docker
@@ -24,7 +62,9 @@ value.
  exit code             ◀──────────────────── exit code, audit line, container removed
 ```
 
-Status: **stage 1 (MVP)**. See [Known gaps](#known-gaps-and-roadmap).
+</details>
+
+> **Status: stage 1 (MVP).** See [Known gaps and roadmap](#known-gaps-and-roadmap).
 
 ## Threat model
 
@@ -47,7 +87,9 @@ Status: **stage 1 (MVP)**. See [Known gaps](#known-gaps-and-roadmap).
 - Stolen agent tokens: tokens are 256-bit random, stored only as salted SHA-256 hashes,
   revocable, optionally bound to source CIDRs.
 
-**What it does not protect against (non-goals)**
+<details>
+<summary><b>What it does not protect against (non-goals)</b></summary>
+
 
 - **A malicious agent that controls the code it runs.** The command glob limits *which
   program* starts, but programs read files the agent can edit (`package.json` scripts,
@@ -69,6 +111,8 @@ Status: **stage 1 (MVP)**. See [Known gaps](#known-gaps-and-roadmap).
 - **Compromise of the secret store or the broker itself.** The broker holds the vault
   credentials and the values it fetched (in memory, zeroized on drop, cached for a TTL).
 - Side channels such as timing or exit codes chosen by the program.
+
+</details>
 
 ## Quickstart (docker compose)
 
@@ -189,6 +233,9 @@ launches Claude Code rather than committing it.
 
 ## Policy reference
 
+<details>
+<summary>Full <code>policy.yaml</code> schema</summary>
+
 `policy.yaml` is validated at startup (`vault-broker check --policy …` validates
 offline). Unknown fields are errors.
 
@@ -241,7 +288,12 @@ require the gitdir's `gitdir` back-link to point at this worktree, then follow
 that worktree root at the same path and starts the command in `cwd`. The broker must see
 worktrees at the same paths as the Docker host.
 
+</details>
+
 ## Backends
+
+<details>
+<summary>Supported secret stores</summary>
 
 | scheme | enable with | reference |
 |---|---|---|
@@ -256,7 +308,12 @@ Fetched values are cached in memory for `--bw-ttl` seconds and zeroized when dro
 Works with Vaultwarden and Bitwarden; use a dedicated account/organization collection
 that only holds what agents may use.
 
+</details>
+
 ## HTTP API
+
+<details>
+<summary>Endpoints</summary>
 
 All `/v1` endpoints need `Authorization: Bearer <agent token>`.
 
@@ -270,7 +327,12 @@ All `/v1` endpoints need `Authorization: Bearer <agent token>`.
 
 If the client disconnects, the sandbox container is killed and removed.
 
+</details>
+
 ## Audit log
+
+<details>
+<summary>Format and querying</summary>
 
 `<state-dir>/audit.jsonl`, mode 0600, one JSON object per request:
 `time, action (exec|list), agent, peer, project, cwd, secrets (names), command, decision
@@ -279,6 +341,8 @@ If the client disconnects, the sandbox container is killed and removed.
 ```sh
 vault-broker audit --agent pi --since 24h      # or --since 2026-01-31T00:00:00Z
 ```
+
+</details>
 
 ## Known gaps and roadmap
 
