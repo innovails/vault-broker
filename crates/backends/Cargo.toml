@@ -1,0 +1,9 @@
+[package]
+name = "backends"
+description = "vault-broker secret backends: Bitwarden/Vaultwarden via the bw CLI, file and memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
