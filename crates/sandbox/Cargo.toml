@@ -12,6 +12,3 @@ publish.workspace = true
 bollard.workspace = true
 futures-util.workspace = true
 tokio.workspace = true
-
-[dev-dependencies]
-tempfile.workspace = true

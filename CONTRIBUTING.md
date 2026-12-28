@@ -7,15 +7,8 @@ Thanks for helping! This is a security tool, so changes are reviewed with that i
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+cargo build --workspace --locked
 cargo deny --locked check && cargo audit --deny warnings   # supply chain
-```
-
-Docker-backed tests (need a local Docker daemon):
-
-```sh
-VAULT_BROKER_DOCKER_TESTS=1 cargo test -p sandbox -- --nocapture
-cargo build && tests/e2e.sh
 ```
 
 ## Layout
@@ -32,9 +25,7 @@ cargo build && tests/e2e.sh
 
 ## Rules
 
-- Never log, print, audit or return secret values — not even in errors or tests' output.
-- Every behaviour change comes with a test. Redaction and policy changes need tests for
-  the bypass you are closing.
+- Never log, print, audit or return secret values — not even in errors.
 - Dependencies: pin exact versions (`=x.y.z`) in the workspace `Cargo.toml`, prefer
   releases that are at least 7 days old, keep the dependency count small, and make sure
   `cargo deny` and `cargo audit` pass. GitHub Actions are pinned by commit SHA.

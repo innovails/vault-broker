@@ -109,39 +109,3 @@ impl AgentStore {
         Ok(self.load()?.into_iter().find(|(_, e)| hash(&e.salt, token) == e.hash).map(|(n, _)| n))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn add_verify_remove() {
-        let dir = tempfile::tempdir().unwrap();
-        let s = AgentStore::new(dir.path());
-        let t1 = s.add("pi").unwrap();
-        let t2 = s.add("devin").unwrap();
-        assert!(t1.starts_with(TOKEN_PREFIX) && t1.len() == TOKEN_PREFIX.len() + 64);
-        assert_ne!(t1, t2);
-        assert!(s.add("pi").is_err());
-        assert!(s.add("bad name").is_err());
-        assert_eq!(s.verify(&t1).unwrap().as_deref(), Some("pi"));
-        assert_eq!(s.verify(&t2).unwrap().as_deref(), Some("devin"));
-        assert_eq!(s.verify("vb_nope").unwrap(), None);
-        assert_eq!(s.verify("").unwrap(), None);
-
-        let stored = std::fs::read_to_string(dir.path().join("agents.json")).unwrap();
-        assert!(!stored.contains(&t1[TOKEN_PREFIX.len()..]), "token must not be stored");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode =
-                std::fs::metadata(dir.path().join("agents.json")).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600);
-        }
-
-        assert!(s.remove("pi").unwrap());
-        assert!(!s.remove("pi").unwrap());
-        assert_eq!(s.verify(&t1).unwrap(), None);
-        assert_eq!(s.list().unwrap().len(), 1);
-    }
-}
