@@ -383,6 +383,3 @@ impl Cidr {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

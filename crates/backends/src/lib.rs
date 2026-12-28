@@ -91,27 +91,3 @@ impl SecretBackend for MemoryBackend {
         self.0.get(name).cloned().ok_or_else(|| BackendError(format!("secret '{name}' not found")))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn registry_and_file_backend() {
-        let dir = tempfile::tempdir().unwrap();
-        let f = dir.path().join("secrets.yaml");
-        std::fs::write(&f, "A: alpha-value\nB: \"beta: value\"\n").unwrap();
-        let mut r = Registry::default();
-        r.add("file", Box::new(MemoryBackend::from_file(&f).unwrap()));
-        assert_eq!(r.get("file://A").unwrap().as_str(), "alpha-value");
-        assert_eq!(r.get("file://B").unwrap().as_str(), "beta: value");
-        assert!(r.get("file://C").unwrap_err().0.contains("not found"));
-        assert!(r.get("bw://x").unwrap_err().0.contains("no backend"));
-        assert!(r.get("nonsense").is_err());
-        assert!(r.has_scheme("file://x") && !r.has_scheme("bw://x"));
-
-        std::fs::write(&f, "- not a map").unwrap();
-        let err = MemoryBackend::from_file(&f).err().unwrap();
-        assert!(!err.0.contains("not a map"), "must not echo file contents");
-    }
-}

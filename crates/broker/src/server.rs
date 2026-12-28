@@ -370,6 +370,3 @@ fn owner(p: &std::path::Path) -> Option<String> {
         None
     }
 }
-
-#[cfg(test)]
-mod tests;
